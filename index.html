@@ -1,0 +1,54 @@
+<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Okul Asistanı</title>
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="simge-192.png"><link rel="apple-touch-icon" href="simge-192.png"><meta name="theme-color" content="#1f5fbf"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Okul Asistanı">
+<style>:root{--z:#f3f5f9;--k:#fff;--y:#1a2233;--s:#5a6579;--c:#c5cddb;--v:#1f5fbf;--h:#b3261e}@media(prefers-color-scheme:dark){:root{--z:#12161f;--k:#1c2230;--y:#eef1f7;--s:#a9b3c5;--c:#3a4357;--v:#3f7fe0;--h:#ff9c94;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--z);color:var(--y);font:16px/1.5 system-ui,sans-serif;padding:16px}main{width:100%;max-width:380px;background:var(--k);border:1px solid var(--c);border-radius:14px;padding:24px;text-align:center}img{width:84px;height:84px}h1{font-size:22px;margin:10px 0 4px}p{margin:6px 0;color:var(--s)}form{text-align:left;margin-top:16px}label{font-weight:600}input{width:100%;font:inherit;font-size:18px;padding:11px;margin:6px 0 12px;border:1px solid var(--c);border-radius:9px;background:var(--z);color:var(--y)}button{width:100%;font:inherit;font-weight:600;padding:12px;border:0;border-radius:9px;background:var(--v);color:#fff}button:disabled{opacity:.6}#hata{color:var(--h)}[hidden]{display:none}</style></head>
+<body><main><img src="simge-192.png" alt=""><h1>Okul Asistanı</h1><p id="durum" role="status">Açılıyor…</p><form id="f" hidden><label for="s">Okul şifresi</label><input id="s" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" required><button id="b">Aç</button><p id="hata" role="alert"></p><p>Şifre bu cihazda yalnız bir kez sorulur.</p></form></main>
+<script>(()=>{
+const $=i=>document.getElementById(i),AN='okul_web_anahtar',DEPO='okul-dat';
+const b64=u=>btoa(String.fromCharCode(...u)),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const oz=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const al=async n=>{try{const c=await caches.open(DEPO),r=await c.match(n);return r?await r.arrayBuffer():null}catch(e){return null}};
+const koy=async(n,b)=>{try{await (await caches.open(DEPO)).put(n,new Response(b))}catch(e){}};
+const zaman=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('zaman aşımı')),ms))]);
+const indir=async(n,ms=120000)=>{const r=await zaman(fetch(n+'?t='+Date.now(),{cache:'no-store'}),30000);if(!r.ok)throw new Error(r.status);return zaman(r.arrayBuffer(),ms)};
+const anahtar=async(sifre,tuz)=>new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:tuz,iterations:600000},await crypto.subtle.importKey('raw',new TextEncoder().encode(sifre),'PBKDF2',false,['deriveBits']),256));
+const aes=(k,i)=>crypto.subtle.importKey('raw',k,'AES-GCM',false,[i]);
+/* dosya: 'OKA1' + tuz(16) + iv(12) + AES-GCM(gzip) */
+const coz=async(buf,k)=>{const u=new Uint8Array(buf);if(String.fromCharCode(...u.slice(0,4))!=='OKA1')throw new Error('dosya bozuk');
+  const d=await crypto.subtle.decrypt({name:'AES-GCM',iv:u.slice(20,32)},await aes(k,'decrypt'),u.slice(32));
+  return new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('gzip'))).text()};
+const kilitle=async(metin,k,tuz)=>{const z=new Uint8Array(await new Response(new Blob([metin]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),iv=crypto.getRandomValues(new Uint8Array(12)),c=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},await aes(k,'encrypt'),z));
+  return new Blob([new TextEncoder().encode('OKA1'),tuz,iv,c])};
+let K=null,TUZ=null;
+/* yeni sürüm / yeni okul bilgisi var mı: indir, sakla; bir sonraki açılışta geçerli */
+async function denetle(){const s=new Set();
+  try{const v=JSON.parse(new TextDecoder().decode(await indir('surum.json'))),e=await al('uygulama.dat');
+    if(!e||await oz(e)!==v.ozet){const y=await indir('uygulama.dat');if(await oz(y)===v.ozet){await coz(y,K);await koy('uygulama.dat',y);s.add('program')}}}catch(e){}
+  try{const y=await indir('okul.dat'),e=await al('okul.dat');if(!e||await oz(e)!==await oz(y)){JSON.parse(await coz(y,K));await koy('okul.dat',y);s.add('bilgi')}}catch(e){}
+  return [...s]}
+async function ac(buf){const html=await coz(buf,K);let okul=null;const o=await al('okul.dat');if(o)try{okul=JSON.parse(await coz(o,K))}catch(e){}
+  window.__WEB__={okul,denetle,kilitle:m=>kilitle(m,K,TUZ),kur:()=>window.__bip||null};
+  document.open();document.write(html);document.close()}
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__bip=e});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+const durum=t=>{$('durum').textContent=t};
+async function sor(neden){let bek=null;const getir=()=>bek||(bek=indir('uygulama.dat').catch(e=>{bek=null;throw e}));getir().catch(()=>{});
+  durum(neden||'Açmak için okul şifresini yazın.');$('f').hidden=false;$('s').focus();
+  $('f').onsubmit=async e=>{e.preventDefault();const sf=$('s').value.trim().toLowerCase().replace(/\s+/g,'-');$('hata').textContent='';$('b').disabled=true;$('b').textContent='Açılıyor…';
+    let buf;try{buf=await getir()}catch(x){$('hata').textContent='İndirilemedi. İnternet bağlantınızı denetleyip yeniden deneyin.';$('b').disabled=false;$('b').textContent='Aç';return}
+    try{TUZ=new Uint8Array(buf).slice(4,20);K=await anahtar(sf,TUZ);await coz(buf,K)}catch(x){$('hata').textContent='Şifre yanlış. Harf, rakam ve çizgileri denetleyin.';$('b').disabled=false;$('b').textContent='Aç';return}
+    try{localStorage.setItem(AN,b64(K)+'.'+b64(TUZ))}catch(x){}
+    await koy('uygulama.dat',buf);try{const o=await indir('okul.dat',30000);await coz(o,K);await koy('okul.dat',o)}catch(x){}
+    try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(x){}
+    ac(buf)}}
+(async()=>{
+  if(!window.crypto||!crypto.subtle||!window.DecompressionStream){durum('Bu tarayıcı çok eski. Lütfen Chrome uygulamasını güncelleyip yeniden açın.');return}
+  let a=null;try{a=localStorage.getItem(AN)}catch(e){}
+  if(!a)return sor();
+  [K,TUZ]=a.split('.').map(un64);let buf=await al('uygulama.dat');
+  if(buf)try{await ac(buf);return}catch(e){}
+  durum('İndiriliyor…');try{buf=await indir('uygulama.dat')}catch(e){durum('İndirilemedi. İnternete bağlanıp sayfayı yenileyin.');return}
+  try{await coz(buf,K)}catch(e){try{localStorage.removeItem(AN)}catch(x){}return sor('Okul şifresi değişmiş. Yeni şifreyi yazın.')}
+  await koy('uygulama.dat',buf);ac(buf)
+})();
+})();</script></body></html>
