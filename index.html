@@ -21,13 +21,19 @@ const kilitle=async(metin,k,tuz)=>{const z=new Uint8Array(await new Response(new
   return new Blob([new TextEncoder().encode('OKA1'),tuz,iv,c])};
 let K=null,TUZ=null;
 /* yeni sürüm / yeni okul bilgisi var mı: indir, sakla; bir sonraki açılışta geçerli */
-async function denetle(){const s=new Set();
+async function denetle(){const s=new Set();let ag=false;
   try{const v=JSON.parse(new TextDecoder().decode(await indir('surum.json'))),e=await al('uygulama.dat');
-    if(!e||await oz(e)!==v.ozet){const y=await indir('uygulama.dat');if(await oz(y)===v.ozet){await coz(y,K);await koy('uygulama.dat',y);s.add('program')}}}catch(e){}
+    if(!e||await oz(e)!==v.ozet){const b=await bekle();if(b&&b.ozet===v.ozet)s.add('program');else{const y=await indir('uygulama.dat');if(await oz(y)===v.ozet){await coz(y,K);await koy('yeni.dat',y);await koy('yeni.json',JSON.stringify({surum:v.surum,ozet:v.ozet,ne:v.ne||[]}));s.add('program')}}}else await at('yeni.json','yeni.dat')}catch(e){ag=true}
   try{const y=await indir('okul.dat'),e=await al('okul.dat');if(!e||await oz(e)!==await oz(y)){JSON.parse(await coz(y,K));await koy('okul.dat',y);s.add('bilgi')}}catch(e){}
-  return [...s]}
+  const L=[...s];L.ag=ag;return L}
+/* inen yeni sürüm kullanıcı "Güncelle" diyene dek bekler */
+const at=async(...n)=>{try{const c=await caches.open(DEPO);for(const x of n)await c.delete(x)}catch(e){}};
+const jal=async n=>{try{return JSON.parse(new TextDecoder().decode(await al(n)))}catch(e){return null}};
+const bekle=async()=>{const b=await jal('yeni.json');return b&&await al('yeni.dat')?b:null};
+async function guncelle(){const b=await bekle(),y=b&&await al('yeni.dat');if(!y||await oz(y)!==b.ozet){await at('yeni.json','yeni.dat');throw new Error('yeni sürüm bulunamadı')}await coz(y,K);await koy('uygulama.dat',y);if(await oz(await al('uygulama.dat'))!==b.ozet)throw new Error('yazılamadı');await at('yeni.json','yeni.dat');location.reload()}
+const durumYaz=async o=>koy('durum.json',JSON.stringify(Object.assign(await jal('durum.json')||{},o)));
 async function ac(buf){const html=await coz(buf,K);let okul=null;const o=await al('okul.dat');if(o)try{okul=JSON.parse(await coz(o,K))}catch(e){}
-  window.__WEB__={okul,denetle,kilitle:m=>kilitle(m,K,TUZ),kur:()=>window.__bip||null};
+  window.__WEB__={okul,denetle,bekle,guncelle,surumYaz:s=>durumYaz({surum:s}),bildirildi:s=>durumYaz({bil:s}),kilitle:m=>kilitle(m,K,TUZ),kur:()=>window.__bip||null};
   document.open();document.write(html);document.close()}
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();window.__bip=e});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
