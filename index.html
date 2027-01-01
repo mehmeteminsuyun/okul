@@ -31,6 +31,8 @@ const at=async(...n)=>{try{const c=await caches.open(DEPO);for(const x of n)awai
 const jal=async n=>{try{return JSON.parse(new TextDecoder().decode(await al(n)))}catch(e){return null}};
 const bekle=async()=>{const b=await jal('yeni.json');return b&&await al('yeni.dat')?b:null};
 async function guncelle(){const b=await bekle(),y=b&&await al('yeni.dat');if(!y||await oz(y)!==b.ozet){await at('yeni.json','yeni.dat');throw new Error('yeni sürüm bulunamadı')}await coz(y,K);await koy('uygulama.dat',y);if(await oz(await al('uygulama.dat'))!==b.ozet)throw new Error('yazılamadı');await at('yeni.json','yeni.dat');location.reload()}
+/* güncelleme düğmesi olmayan eski sürüm (durum.json yazmamıştır) açıksa inen yeni sürüm beklemeden yerine konur */
+async function gecis(){try{if(await jal('durum.json'))return;const b=await bekle(),y=b&&await al('yeni.dat');if(!y||await oz(y)!==b.ozet)return;await coz(y,K);await koy('uygulama.dat',y);await at('yeni.json','yeni.dat')}catch(e){}}
 const durumYaz=async o=>koy('durum.json',JSON.stringify(Object.assign(await jal('durum.json')||{},o)));
 async function ac(buf){const html=await coz(buf,K);let okul=null;const o=await al('okul.dat');if(o)try{okul=JSON.parse(await coz(o,K))}catch(e){}
   window.__WEB__={okul,denetle,bekle,guncelle,surumYaz:s=>durumYaz({surum:s}),bildirildi:s=>durumYaz({bil:s}),kilitle:m=>kilitle(m,K,TUZ),kur:()=>window.__bip||null};
@@ -51,7 +53,7 @@ async function sor(neden){let bek=null;const getir=()=>bek||(bek=indir('uygulama
   if(!window.crypto||!crypto.subtle||!window.DecompressionStream){durum('Bu tarayıcı çok eski. Lütfen Chrome uygulamasını güncelleyip yeniden açın.');return}
   let a=null;try{a=localStorage.getItem(AN)}catch(e){}
   if(!a)return sor();
-  [K,TUZ]=a.split('.').map(un64);let buf=await al('uygulama.dat');
+  [K,TUZ]=a.split('.').map(un64);await gecis();let buf=await al('uygulama.dat');
   if(buf)try{await ac(buf);return}catch(e){}
   durum('İndiriliyor…');try{buf=await indir('uygulama.dat')}catch(e){durum('İndirilemedi. İnternete bağlanıp sayfayı yenileyin.');return}
   try{await coz(buf,K)}catch(e){try{localStorage.removeItem(AN)}catch(x){}return sor('Okul şifresi değişmiş. Yeni şifreyi yazın.')}
